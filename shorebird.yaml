@@ -1,0 +1,7 @@
+# Shorebird code-push configuration (https://shorebird.dev).
+# 1) Install: curl --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/shorebirdtech/install/main/install.sh -sSf | bash
+# 2) Run `shorebird init` inside this project — it replaces app_id below with your real one.
+# 3) Release:  shorebird release android    | Patch: shorebird patch android
+# Builds with plain `flutter build` keep working; this file is harmless until you use Shorebird.
+app_id: REPLACE_WITH_SHOREBIRD_APP_ID
+auto_update: true

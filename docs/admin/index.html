@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پنل مدیریت حکم</title>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --bg:#05261B; --panel:#0B3A2A; --panel2:#0E4734; --gold:#D4AF37; --gold-l:#FFE6A8; --text:#F4EBD0; --muted:#A9B9A9; --red:#C0392B; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Vazirmatn, Tahoma, sans-serif; background: radial-gradient(circle at 50% 0, #1B6B4C, var(--bg) 70%); color: var(--text); min-height: 100vh; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 22px; border-bottom:1px solid #D4AF3740; background:#04201799; position:sticky; top:0; backdrop-filter: blur(6px); z-index:5; }
+  header h1 { font-size:20px; margin:0; color: var(--gold); }
+  header .sp { flex:1; }
+  main { max-width: 1150px; margin: 0 auto; padding: 22px; }
+  .card { background: var(--panel); border:1px solid #D4AF3740; border-radius: 14px; padding: 18px; margin-bottom: 18px; box-shadow: 0 8px 24px #0006; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
+  .tabs button { background: var(--panel); color: var(--text); border:1px solid #D4AF3740; }
+  .tabs button.on { background: var(--gold); color:#1a1406; font-weight:700; }
+  button { font-family: inherit; font-size:14px; cursor:pointer; border-radius:9px; border:0; padding:8px 14px; background: var(--gold); color:#1a1406; }
+  button.ghost { background: transparent; color: var(--gold-l); border:1px solid #D4AF3780; }
+  button.danger { background: var(--red); color:#fff; }
+  input, textarea, select { font-family: inherit; font-size:14px; width:100%; padding:8px 10px; border-radius:8px; border:1px solid #D4AF3750; background:#03190F; color: var(--text); }
+  textarea { min-height: 70px; direction: ltr; text-align:left; font-family: ui-monospace, monospace; font-size:12px; }
+  label { display:block; font-size:13px; color: var(--muted); margin: 8px 0 4px; }
+  table { width:100%; border-collapse: collapse; font-size:13px; }
+  th, td { padding:8px 6px; border-bottom:1px solid #ffffff14; text-align:right; vertical-align: top; }
+  th { color: var(--gold-l); font-weight:600; }
+  .row { display:grid; grid-template-columns: repeat(auto-fill, minmax(190px,1fr)); gap: 10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--gold); color:#1a1406; padding:10px 18px; border-radius:10px; display:none; z-index:9; }
+  .ltr { direction:ltr; text-align:left; }
+  #login { max-width: 440px; margin: 60px auto; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; background:#ffffff18; }
+  .on-pill { background:#2E8B5799; } .off-pill { background:#8B1A2B99; }
+  .actions { display:flex; gap:6px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>♠ پنل مدیریت حکم</h1>
+  <span class="sp"></span>
+  <span id="who" class="muted"></span>
+  <button class="ghost" id="logoutBtn" style="display:none" onclick="logout()">خروج</button>
+</header>
+
+<main>
+  <!-- ======================= LOGIN ======================= -->
+  <section id="login" class="card">
+    <h2 style="margin-top:0;color:var(--gold)">ورود</h2>
+    <p class="muted">آدرس پروژه و کلید anon را از Supabase → Project Settings → API بردارید (فقط یک‌بار؛ در همین مرورگر ذخیره می‌شود).</p>
+    <label>Supabase URL</label><input id="sbUrl" class="ltr" placeholder="https://xxxx.supabase.co">
+    <label>Supabase anon key</label><input id="sbKey" class="ltr" placeholder="eyJhbGciOi...">
+    <label>ایمیل مدیر</label><input id="email" class="ltr" type="email">
+    <label>رمز عبور</label><input id="password" class="ltr" type="password">
+    <div style="margin-top:14px" class="actions">
+      <button onclick="login()">ورود</button>
+    </div>
+    <p class="muted" id="loginMsg"></p>
+  </section>
+
+  <!-- ======================= APP ======================= -->
+  <section id="app" style="display:none">
+    <div class="tabs" id="tabs"></div>
+    <div id="view"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+let sb = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fa = (n) => String(n ?? '').replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.style.background = bad ? '#C0392B' : '#D4AF37'; t.style.color = bad ? '#fff' : '#1a1406'; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2600); }
+
+$('sbUrl').value = localStorage.getItem('hokm_sb_url') || '';
+$('sbKey').value = localStorage.getItem('hokm_sb_key') || '';
+
+function client() {
+  const url = $('sbUrl').value.trim(), key = $('sbKey').value.trim();
+  if (!url || !key) return null;
+  localStorage.setItem('hokm_sb_url', url); localStorage.setItem('hokm_sb_key', key);
+  return supabase.createClient(url, key);
+}
+
+async function login() {
+  sb = client();
+  if (!sb) { $('loginMsg').textContent = 'آدرس و کلید Supabase را وارد کنید.'; return; }
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) { $('loginMsg').textContent = 'ورود ناموفق: ' + error.message; return; }
+  await afterLogin();
+}
+
+async function afterLogin() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return;
+  const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
+  if (!adm) { $('loginMsg').textContent = 'این کاربر مدیر نیست. در SQL Editor خود را به جدول admins اضافه کنید (README_FA.md).'; await sb.auth.signOut(); return; }
+  $('login').style.display = 'none'; $('app').style.display = 'block';
+  $('who').textContent = user.email; $('logoutBtn').style.display = 'inline-block';
+  renderTabs(); show('config');
+}
+
+async function logout() { await sb.auth.signOut(); location.reload(); }
+
+(async () => { sb = client(); if (sb) { const { data } = await sb.auth.getSession(); if (data.session) afterLogin(); } })();
+
+// ---------------------------------------------------------------- table specs
+// Each field: [column, label, type]  type: text | int | num | bool | json | datetime | date | select:a,b
+const SPECS = {
+  cosmetics: { title: 'تم‌ها و پشت کارت', pk: ['kind', 'id'], order: 'sort', fields: [
+    ['id','شناسه','text'], ['kind','نوع','select:table,back'], ['name_fa','نام','text'], ['price','قیمت (سکه)','int'], ['sku','SKU مایکت (اختیاری)','text'],
+    ['sort','ترتیب','int'], ['event_id','فقط در رویداد','text'], ['image_url','تصویر','text'], ['params','پارامترها (رنگ/الگو)','json'], ['active','فعال','bool'] ] },
+  daily_challenges: { title: 'چالش‌های روزانه', pk: ['id'], order: 'id', fields: [
+    ['id','شناسه','text'], ['type','نوع','select:win_game,win_rounds,kot,hakem_kot,trump_cuts,play_games,win_pro,win_as_hakem'], ['target','هدف','int'], ['reward','جایزه (سکه)','int'],
+    ['title_fa','عنوان','text'], ['date','تاریخ اختصاصی (خالی = چرخشی)','date'], ['active','فعال','bool'] ] },
+  events: { title: 'رویدادها', pk: ['id'], order: 'starts_at', fields: [
+    ['id','شناسه','text'], ['title_fa','عنوان','text'], ['subtitle_fa','زیرعنوان','text'], ['starts_at','شروع','datetime'], ['ends_at','پایان','datetime'],
+    ['coin_multiplier','ضریب سکه','num'], ['theme_id','تم ویژه','text'], ['back_id','پشت کارت ویژه','text'], ['color','رنگ','text'], ['emoji','ایموجی','text'], ['image_url','تصویر','text'], ['active','فعال','bool'] ] },
+  house_ads: { title: 'تبلیغات اختصاصی', pk: ['id'], order: 'id', fields: [
+    ['id','شناسه','text'], ['kind','نوع','select:banner,popup,interstitial'], ['title','عنوان','text'], ['text','متن','text'], ['link','لینک','text'], ['cta','دکمه','text'],
+    ['image_url','تصویر','text'], ['color','رنگ','text'], ['weight','وزن','int'], ['max_per_day','حداکثر در روز','int'], ['starts_at','شروع','datetime'], ['ends_at','پایان','datetime'], ['active','فعال','bool'] ] },
+  products: { title: 'محصولات مایکت', pk: ['sku'], order: 'sort', fields: [
+    ['sku','SKU','text'], ['title_fa','عنوان','text'], ['kind','نوع','select:no_ads,coins,theme,back'], ['amount','تعداد سکه','int'], ['item_id','آیتم','text'],
+    ['price_label','برچسب قیمت','text'], ['consumable','مصرفی','bool'], ['sort','ترتیب','int'], ['active','فعال','bool'] ] },
+};
+
+const TABS = [['config','تنظیمات'], ['daily_challenges','چالش‌ها'], ['cosmetics','تم‌ها'], ['house_ads','تبلیغات'], ['events','رویدادها'], ['products','محصولات'], ['leaderboard','جدول امتیاز'], ['ad_events','آمار تبلیغ']];
+let current = 'config';
+function renderTabs() { $('tabs').innerHTML = TABS.map(([k, t]) => `<button class="${k === current ? 'on' : ''}" onclick="show('${k}')">${t}</button>`).join(''); }
+function show(k) { current = k; renderTabs(); if (k === 'config') return showConfig(); if (k === 'leaderboard') return showLeaderboard(); if (k === 'ad_events') return showAdEvents(); showTable(k); }
+
+// ---------------------------------------------------------------- config
+const CONFIG_HELP = {
+  min_version_code: 'کمتر از این نسخه = آپدیت اجباری', latest_version_code: 'آخرین نسخه (پیشنهاد آپدیت)', apk_url: 'لینک مستقیم APK', ad_provider: 'house | tapsell | adad',
+  ad_interval_rounds: 'تبلیغ میان‌صفحه‌ای هر چند دور', rewarded_coins: 'سکهٔ تبلیغ جایزه‌دار', features: 'روشن/خاموش قابلیت‌ها', bot_tuning: 'سختی بات‌ها', announcement: 'بنر اعلان (id را عوض کنید تا دوباره نمایش داده شود)'
+};
+async function showConfig() {
+  const { data, error } = await sb.from('app_config').select('*').order('key');
+  if (error) return toast(error.message, true);
+  $('view').innerHTML = `<div class="card"><h3 style="margin-top:0">Remote Config</h3><p class="muted">مقدارها JSON هستند: متن داخل "…"، عدد بدون گیومه، true/false.</p>
+  <table><tr><th style="width:190px">کلید</th><th>مقدار</th><th style="width:90px"></th></tr>
+  ${data.map(r => `<tr><td class="ltr"><b>${esc(r.key)}</b><div class="muted" style="direction:rtl;text-align:right">${esc(CONFIG_HELP[r.key] || '')}</div></td>
+    <td><textarea id="cfg_${esc(r.key)}">${esc(JSON.stringify(r.value, null, 1))}</textarea></td>
+    <td class="actions"><button onclick="saveConfig('${esc(r.key)}')">ذخیره</button><button class="danger" onclick="delConfig('${esc(r.key)}')">حذف</button></td></tr>`).join('')}
+  <tr><td><input id="newKey" class="ltr" placeholder="new_key"></td><td><textarea id="newVal">""</textarea></td><td><button onclick="addConfig()">افزودن</button></td></tr>
+  </table></div>`;
+}
+function parseJson(txt) { try { return [JSON.parse(txt), null]; } catch (e) { return [null, e.message]; } }
+async function saveConfig(key) {
+  const [v, err] = parseJson($('cfg_' + key).value); if (err) return toast('JSON نامعتبر: ' + err, true);
+  const { error } = await sb.from('app_config').upsert({ key, value: v, updated_at: new Date().toISOString() });
+  error ? toast(error.message, true) : toast('ذخیره شد ✓');
+}
+async function addConfig() {
+  const key = $('newKey').value.trim(); if (!key) return;
+  const [v, err] = parseJson($('newVal').value); if (err) return toast('JSON نامعتبر: ' + err, true);
+  const { error } = await sb.from('app_config').upsert({ key, value: v }); error ? toast(error.message, true) : (toast('افزوده شد ✓'), showConfig());
+}
+async function delConfig(key) { if (!confirm('حذف ' + key + '؟')) return; const { error } = await sb.from('app_config').delete().eq('key', key); error ? toast(error.message, true) : showConfig(); }
+
+// ---------------------------------------------------------------- generic tables
+let rows = [];
+async function showTable(t) {
+  const spec = SPECS[t];
+  const { data, error } = await sb.from(t).select('*').order(spec.order, { ascending: true });
+  if (error) return toast(error.message, true);
+  rows = data;
+  const cols = spec.fields.slice(0, 5);
+  $('view').innerHTML = `<div class="card"><div class="actions" style="justify-content:space-between"><h3 style="margin:0">${spec.title}</h3><button onclick="edit('${t}', -1)">+ مورد جدید</button></div>
+  <table><tr>${cols.map(f => `<th>${f[1]}</th>`).join('')}<th>وضعیت</th><th></th></tr>
+  ${data.map((r, i) => `<tr>${cols.map(f => `<td>${esc(typeof r[f[0]] === 'object' && r[f[0]] !== null ? JSON.stringify(r[f[0]]) : r[f[0]])}</td>`).join('')}
+    <td><span class="pill ${r.active === false ? 'off-pill' : 'on-pill'}">${r.active === false ? 'غیرفعال' : 'فعال'}</span></td>
+    <td class="actions"><button class="ghost" onclick="edit('${t}', ${i})">ویرایش</button><button class="danger" onclick="del('${t}', ${i})">حذف</button></td></tr>`).join('')}
+  </table></div><div id="editor"></div>`;
+}
+function toLocalInput(v) { if (!v) return ''; const d = new Date(v); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+function edit(t, i) {
+  const spec = SPECS[t]; const r = i >= 0 ? rows[i] : { active: true };
+  $('editor').innerHTML = `<div class="card"><h3 style="margin-top:0">${i >= 0 ? 'ویرایش' : 'مورد جدید'} — ${spec.title}</h3><div class="row">
+  ${spec.fields.map(([c, l, ty]) => {
+    const v = r[c]; let inp;
+    if (ty === 'bool') inp = `<select id="f_${c}"><option value="true" ${v !== false ? 'selected' : ''}>بله</option><option value="false" ${v === false ? 'selected' : ''}>خیر</option></select>`;
+    else if (ty.startsWith('select:')) inp = `<select id="f_${c}">${ty.slice(7).split(',').map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    else if (ty === 'json') inp = `<textarea id="f_${c}">${esc(JSON.stringify(v ?? {}, null, 1))}</textarea>`;
+    else if (ty === 'datetime') inp = `<input id="f_${c}" type="datetime-local" class="ltr" value="${toLocalInput(v)}">`;
+    else if (ty === 'date') inp = `<input id="f_${c}" type="date" class="ltr" value="${esc(v ?? '')}">`;
+    else inp = `<input id="f_${c}" ${ty === 'int' || ty === 'num' ? 'type="number" step="any" class="ltr"' : ''} value="${esc(v ?? '')}">`;
+    return `<div ${ty === 'json' ? 'style="grid-column:1/-1"' : ''}><label>${l}</label>${inp}</div>`; }).join('')}
+  </div><div class="actions" style="margin-top:14px"><button onclick="save('${t}', ${i})">ذخیره</button><button class="ghost" onclick="$('editor').innerHTML=''">انصراف</button></div></div>`;
+  $('editor').scrollIntoView({ behavior: 'smooth' });
+}
+async function save(t, i) {
+  const spec = SPECS[t]; const obj = {};
+  for (const [c, , ty] of spec.fields) {
+    const raw = $('f_' + c).value;
+    if (ty === 'bool') obj[c] = raw === 'true';
+    else if (ty === 'int') obj[c] = raw === '' ? null : parseInt(raw, 10);
+    else if (ty === 'num') obj[c] = raw === '' ? null : parseFloat(raw);
+    else if (ty === 'json') { const [v, err] = parseJson(raw); if (err) return toast('JSON نامعتبر: ' + err, true); obj[c] = v; }
+    else if (ty === 'datetime') obj[c] = raw ? new Date(raw).toISOString() : null;
+    else obj[c] = raw.trim() === '' ? null : raw.trim();
+  }
+  obj.updated_at = new Date().toISOString();
+  let q;
+  if (i >= 0) { q = sb.from(t).update(obj); for (const k of spec.pk) q = q.eq(k, rows[i][k]); }
+  else q = sb.from(t).insert(obj);
+  const { error } = await q;
+  error ? toast(error.message, true) : (toast('ذخیره شد ✓'), showTable(t));
+}
+async function del(t, i) {
+  if (!confirm('حذف شود؟')) return;
+  let q = sb.from(t).delete(); for (const k of SPECS[t].pk) q = q.eq(k, rows[i][k]);
+  const { error } = await q; error ? toast(error.message, true) : showTable(t);
+}
+
+// ---------------------------------------------------------------- leaderboard
+function weekKey(d) { const l = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const since = (l.getDay() + 1) % 7; l.setDate(l.getDate() - since); const p = (n) => String(n).padStart(2, '0'); return `${l.getFullYear()}-${p(l.getMonth() + 1)}-${p(l.getDate())}`; }
+async function showLeaderboard(week) {
+  week = week || weekKey(new Date());
+  const { data, error } = await sb.from('leaderboard').select('*').eq('week_start', week).order('score', { ascending: false }).limit(200);
+  if (error) return toast(error.message, true);
+  $('view').innerHTML = `<div class="card"><div class="actions" style="justify-content:space-between;align-items:center"><h3 style="margin:0">جدول امتیازات هفتگی</h3>
+  <span class="actions"><input type="date" id="wk" class="ltr" value="${week}" style="width:170px"><button class="ghost" onclick="showLeaderboard(weekKey(new Date($('wk').value)))">نمایش</button></span></div>
+  <p class="muted">هفته از شنبه ${fa(week)} — ${fa(data.length)} بازیکن</p>
+  <table><tr><th>#</th><th>نام مستعار</th><th>امتیاز</th><th>برد</th><th>کُت</th><th>شناسه دستگاه</th><th></th></tr>
+  ${data.map((r, i) => `<tr><td>${fa(i + 1)}</td><td>${esc(r.nickname)}</td><td>${fa(r.score)}</td><td>${fa(r.wins)}</td><td>${fa(r.kots)}</td><td class="ltr muted">${esc(r.device_id)}</td>
+    <td><button class="danger" onclick="delScore('${esc(r.device_id)}','${esc(r.week_start)}')">حذف (تقلب)</button></td></tr>`).join('')}</table></div>`;
+}
+async function delScore(dev, wk) { if (!confirm('حذف این رکورد؟')) return; const { error } = await sb.from('leaderboard').delete().eq('device_id', dev).eq('week_start', wk); error ? toast(error.message, true) : showLeaderboard(wk); }
+
+// ---------------------------------------------------------------- ad analytics
+async function showAdEvents() {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data, error } = await sb.from('ad_events').select('ad_id,event').gte('created_at', since).limit(10000);
+  if (error) return toast(error.message, true);
+  const agg = {}; for (const r of data) { agg[r.ad_id] ??= { impression: 0, click: 0, close: 0 }; agg[r.ad_id][r.event] = (agg[r.ad_id][r.event] || 0) + 1; }
+  $('view').innerHTML = `<div class="card"><h3 style="margin-top:0">آمار تبلیغات اختصاصی (۷ روز اخیر)</h3><table><tr><th>تبلیغ</th><th>نمایش</th><th>کلیک</th><th>CTR</th></tr>
+  ${Object.entries(agg).map(([k, v]) => `<tr><td class="ltr">${esc(k)}</td><td>${fa(v.impression)}</td><td>${fa(v.click)}</td><td>${v.impression ? fa((100 * v.click / v.impression).toFixed(1)) + '٪' : '—'}</td></tr>`).join('') || '<tr><td colspan=4 class="muted">هنوز داده‌ای نیست</td></tr>'}</table></div>`;
+}
+</script>
+</body>
+</html>
