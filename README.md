@@ -6,7 +6,7 @@ Persian Hokm card game for Android — Flutter, animated table, smart bots (easy
 - 🗄 Database: [`supabase/schema.sql`](supabase/schema.sql)
 - 🛠 Admin panel: [`admin/index.html`](admin/index.html) — hosted at https://devolophadi.github.io/hokm/admin/
 - ⚙️ Backup config: https://devolophadi.github.io/hokm/config.json
-- 📦 APK: see Releases, or https://devolophadi.github.io/hokm/hokm-1.0.0-universal.apk
+- 📦 APK: see Releases, or https://github.com/DevolopHaDi/hokm/releases/download/v1.0.0/hokm-1.0.0-universal.apk
 
 ```bash
 flutter pub get && flutter test && flutter build apk --release

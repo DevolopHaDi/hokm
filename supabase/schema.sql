@@ -217,7 +217,7 @@ insert into public.app_config (key, value) values
   ('latest_version_code', '1'),
   ('force_update_message', '"نسخهٔ جدید حکم منتشر شده؛ برای ادامهٔ بازی لطفاً به‌روزرسانی کنید."'),
   ('update_message', '"نسخهٔ تازه با تم‌ها و انیمیشن‌های جدید آماده است!"'),
-  ('apk_url', '"https://devolophadi.github.io/hokm/hokm-1.0.0-universal.apk"'),
+  ('apk_url', '"https://github.com/DevolopHaDi/hokm/releases/download/v1.0.0/hokm-1.0.0-universal.apk"'),
   ('store_url', '"https://myket.ir/app/ir.hokm.game"'),
   ('ad_provider', '"house"'),
   ('ad_interval_rounds', '3'),

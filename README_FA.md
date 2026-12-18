@@ -187,3 +187,7 @@ flutter build appbundle --release             # AAB در صورت نیاز
 4. در پنل مدیریت `latest_version_code` و در صورت لزوم `apk_url` را به‌روز کنید؛ برای اجبار `min_version_code` را بالا ببرید.
 
 **لینک‌ها:** مخزن <https://github.com/DevolopHaDi/hokm> · کانفیگ پشتیبان <https://devolophadi.github.io/hokm/config.json> · پنل <https://devolophadi.github.io/hokm/admin/>
+
+**دانلود نسخهٔ ۱٫۰٫۰ (امضاشده):** <https://github.com/DevolopHaDi/hokm/releases/tag/v1.0.0> — مستقیم: <https://github.com/DevolopHaDi/hokm/releases/download/v1.0.0/hokm-1.0.0-universal.apk> · صفحهٔ معرفی: <https://devolophadi.github.io/hokm/>
+
+> دربارهٔ `dependency_overrides` در `pubspec.yaml`: نسخهٔ قدیمی‌تر (بدون JNI) افزونه‌های `path_provider_android` و `shared_preferences_android` قفل شده تا ساخت به CMake/NDK نیاز نداشته باشد. اگر روی سیستم خودتان NDK کامل دارید می‌توانید این بخش را حذف کنید.

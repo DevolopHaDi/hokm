@@ -9,7 +9,7 @@ Run: python3 tools/gen_default_content.py
 import json, os
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
-APK_URL = 'https://devolophadi.github.io/hokm/hokm-1.0.0-universal.apk'
+APK_URL = 'https://github.com/DevolopHaDi/hokm/releases/download/v1.0.0/hokm-1.0.0-universal.apk'
 
 content = {
     "version": 1,
